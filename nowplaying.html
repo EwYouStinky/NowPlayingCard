@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Now Playing</title>
+<script>(function(){var q=new URLSearchParams(location.search),c=document.documentElement.classList;if(q.has("obs"))c.add("obs");if(q.has("always"))c.add("always");})();</script>
+<style>
+/* Now Playing card for OBS. Browser source about 960 x 300 (any size works; the card keeps its shape and scales with the source).
+   The background is chosen from the tray icon menu, or per source with ?bg=transparent|static|animated */
+@font-face { font-family: "NPC Poster"; font-weight: 800; src: url(/fonts/poster-800.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "NPC Poster"; font-weight: 600; src: url(/fonts/poster-600.woff2) format("woff2"); font-display: block; }
+
+:root { --u: min(1vh, .29vw); color-scheme: dark; --accent: #ff4f9a; --text: #fbf8f3;
+  --ff: "NPC Poster", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif; --tw: 800; --aw: 600; --ts: 30; --as: 9.5; --ks: 5.4; --tt: uppercase; --tl: .005em; --al: .08em; --lh: .98; }
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #08080b; color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; }
+html.obs, html.obs body { background: transparent; }
+
+.card { position: fixed; inset: 0; margin: auto; width: calc(320 * var(--u)); height: calc(94 * var(--u)); border-radius: calc(1.4 * var(--u)); overflow: hidden; background: #0c0b10;
+  box-shadow: 0 calc(1.4 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.14);
+  transition: opacity .7s, transform .7s cubic-bezier(.3,.7,.2,1); }
+html:not(.on):not(.always) .card { opacity: 0; transform: translateY(calc(2 * var(--u))); }
+.fluid { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: saturate(1.35) contrast(1.05); }
+.shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6,6,9,.18) 0%, rgba(6,6,9,.5) 100%); }
+.grain { position: absolute; inset: 0; opacity: .09; mix-blend-mode: overlay; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>"); }
+/* Background: transparent (nothing behind the text), static (cover colors, still), animated (cover colors, moving) */
+html.bg-transparent .card { background: transparent; box-shadow: none; }
+html.bg-transparent .fluid, html.bg-transparent .shade, html.bg-transparent .grain { display: none; }
+html.bg-transparent .prog { background: rgba(255,255,255,.22); }
+html.bg-transparent .text { text-shadow: 0 calc(.4 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.9), 0 0 calc(.8 * var(--u)) rgba(0,0,0,.55); }
+html.bg-static .grain { opacity: .06; }
+
+.row { position: absolute; inset: 0; display: flex; align-items: center; gap: calc(7 * var(--u)); padding: 0 calc(8 * var(--u)) calc(1 * var(--u)) calc(7 * var(--u)); }
+.sleeve { position: relative; flex: none; }
+.sleeve::before { content: ""; position: absolute; inset: calc(1.5 * var(--u)) calc(-1.5 * var(--u)) calc(-1.5 * var(--u)) calc(1.5 * var(--u)); border: 1px solid rgba(255,255,255,.7); opacity: .55; }
+.art { position: relative; height: calc(58 * var(--u)); aspect-ratio: 1; border-radius: calc(.6 * var(--u)); overflow: hidden; background: linear-gradient(160deg, #ff7a59, #d6246e 55%, #3a1b7a); box-shadow: 0 calc(1.6 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.55); }
+.art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.text { min-width: 0; flex: 1; text-shadow: 0 calc(.3 * var(--u)) calc(1.6 * var(--u)) rgba(0,0,0,.45); }
+.kicker { display: flex; align-items: center; gap: calc(2 * var(--u)); font-family: var(--ff); font-weight: var(--aw); font-size: calc(var(--ks) * var(--u)); letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.85); }
+.eq { display: flex; align-items: flex-end; gap: calc(.8 * var(--u)); height: calc(5 * var(--u)); flex: none; }
+.eq i { display: block; width: calc(.8 * var(--u)); height: 100%; background: #fff; transform-origin: bottom; transform: scaleY(.25); }
+html.playing .eq i { animation: eq 1s ease-in-out infinite; }
+html.playing .eq i:nth-child(2) { animation-duration: .8s; animation-delay: -.3s; }
+html.playing .eq i:nth-child(3) { animation-duration: 1.2s; animation-delay: -.6s; }
+html.playing .eq i:nth-child(4) { animation-duration: .9s; animation-delay: -.1s; }
+@keyframes eq { 0%,100% { transform: scaleY(.2); } 50% { transform: scaleY(1); } }
+.clip { overflow: hidden; white-space: nowrap; padding: .06em 0; }
+.clip > span { display: inline-block; will-change: transform; }
+.title { margin-top: calc(1.5 * var(--u)); font-family: var(--ff); font-weight: var(--tw); font-size: calc(var(--ts) * var(--u)); line-height: var(--lh); letter-spacing: var(--tl); text-transform: var(--tt); }
+.artist { margin-top: calc(2 * var(--u)); font-family: var(--ff); font-weight: var(--aw); font-size: calc(var(--as) * var(--u)); line-height: 1.2; letter-spacing: var(--al); text-transform: var(--tt); color: #fff; }
+.artist > span::before { content: ""; display: inline-block; width: calc(4 * var(--u)); height: calc(.7 * var(--u)); margin-right: calc(2 * var(--u)); vertical-align: middle; background: var(--accent); box-shadow: 0 0 calc(1.4 * var(--u)) var(--accent); }
+/* Long titles scroll and loop instead of being cut off. */
+.clip.scroll > span { animation: loop var(--dur, 10s) linear infinite; }
+.clip .dup { font-style: normal; padding-left: calc(14 * var(--u)); }
+@keyframes loop { 0%, 10% { transform: translateX(0); } 100% { transform: translateX(var(--shift, 0)); } }
+.swap .sleeve, .swap .text > * { animation: in .8s cubic-bezier(.2,.8,.2,1) both; }
+.swap .text > :nth-child(2) { animation-delay: .06s; } .swap .text > :nth-child(3) { animation-delay: .12s; }
+@keyframes in { from { opacity: 0; transform: translateY(calc(2.4 * var(--u))); } to { opacity: 1; transform: none; } }
+.prog { position: absolute; left: 0; right: 0; bottom: 0; height: calc(1 * var(--u)); background: rgba(255,255,255,.18); }
+.prog i { display: block; height: 100%; width: 0; background: #fff; box-shadow: 0 0 calc(1.6 * var(--u)) rgba(255,255,255,.7); }
+@media (prefers-reduced-motion: reduce) { .eq i, .grain { animation: none !important; } .clip.scroll > span { animation: none; } }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <canvas class="fluid" id="fluid"></canvas>
+  <div class="shade"></div>
+  <div class="grain"></div>
+  <div class="row" id="row">
+    <div class="sleeve"><div class="art" id="art"></div></div>
+    <div class="text">
+      <div class="kicker"><span class="eq"><i></i><i></i><i></i><i></i></span><span>Now playing</span></div>
+      <div class="clip title" id="tclip"><span id="title">Nothing playing</span></div>
+      <div class="clip artist" id="aclip"><span id="artist">Play a song</span></div>
+    </div>
+  </div>
+  <div class="prog"><i id="fill"></i></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, root = document.documentElement;
+  var QS = new URLSearchParams(location.search), DEMO = QS.has("demo");
+  var S = { key: null, base: 0, baseT: 0, dur: 0, playing: false }, MODE = "animated";
+  var BGS = ["transparent", "static", "animated"];
+  function pos() { return S.playing ? S.base + (performance.now() - S.baseT) / 1000 : S.base; }
+
+  /* ---------- Background: chosen from the tray menu (or ?bg= on the address) ---------- */
+  function applyCfg(c) {
+    var bg = QS.get("bg") || (c && c.background);
+    if (BGS.indexOf(bg) < 0) bg = "animated";
+    if (bg !== MODE) { MODE = bg; BGS.forEach(function (b) { root.classList.toggle("bg-" + b, b === bg); }); }
+  }
+  applyCfg({});
+
+  /* ---------- Background: soft blobs in the cover's colors ---------- */
+  var DEFAULT = [[255, 45, 149], [138, 77, 255], [47, 124, 246], [255, 140, 80], [90, 30, 140]];
+  var SPEED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? .15 : 1;
+  var fl = $("fluid"), fx = fl.getContext("2d"), cur = DEFAULT.map(function (c) { return c.slice(); }), tgt = DEFAULT, lastDraw = 0;
+  function sizeFluid() { fl.width = 160; fl.height = Math.max(48, Math.round(160 * fl.clientHeight / Math.max(1, fl.clientWidth))); }
+  function lift(c) { var mx = Math.max(c[0], c[1], c[2]) || 1, f = mx < 160 ? Math.min(3, 160 / mx) : 1; return [Math.min(255, c[0] * f), Math.min(255, c[1] * f), Math.min(255, c[2] * f)]; }
+  function setPalette(list) {
+    tgt = list.map(lift); while (tgt.length < 5) tgt.push(tgt[tgt.length % Math.max(1, tgt.length)] || DEFAULT[0]);
+    var a = tgt[0]; root.style.setProperty("--accent", "rgb(" + (a[0] | 0) + "," + (a[1] | 0) + "," + (a[2] | 0) + ")");
+  }
+  function palette(url) {
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var c = document.createElement("canvas"); c.width = c.height = 32;
+        var g = c.getContext("2d"); g.drawImage(im, 0, 0, 32, 32);
+        var d = g.getImageData(0, 0, 32, 32).data, px = [];
+        for (var i = 0; i < d.length; i += 4) {
+          var mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+          px.push({ c: [d[i], d[i + 1], d[i + 2]], s: (mx ? (mx - mn) / mx : 0) * .7 + mx / 255 * .3 });
+        }
+        px.sort(function (a, b) { return b.s - a.s; });
+        var out = [];
+        for (var k = 0; k < px.length && out.length < 5; k++) {
+          var cc = px[k].c, ok = true;
+          for (var j = 0; j < out.length; j++) { var o = out[j]; if (Math.abs(cc[0] - o[0]) + Math.abs(cc[1] - o[1]) + Math.abs(cc[2] - o[2]) < 110) { ok = false; break; } }
+          if (ok) out.push(cc);
+        }
+        setPalette(out.length ? out : DEFAULT);
+      } catch (e) { setPalette(DEFAULT); }
+    };
+    im.onerror = function () { setPalette(DEFAULT); };
+    im.src = url;
+  }
+  function drawFluid(now) {
+    requestAnimationFrame(drawFluid);
+    if (MODE === "transparent" || now - lastDraw < 33) return;
+    var dt = Math.min(.1, (now - lastDraw) / 1000); lastDraw = now;
+    // static = the same picture, frozen in time (colors still blend smoothly from song to song)
+    var t = MODE === "static" ? 4.2 : now / 1000 * SPEED, w = fl.width, h = fl.height, m = Math.max(w, h), base = [0, 0, 0], i, k;
+    for (i = 0; i < 5; i++) for (k = 0; k < 3; k++) { cur[i][k] += (tgt[i][k] - cur[i][k]) * Math.min(1, dt * 2.2); base[k] += cur[i][k] / 5 * .3; }
+    fx.fillStyle = "rgb(" + (base[0] | 0) + "," + (base[1] | 0) + "," + (base[2] | 0) + ")";
+    fx.fillRect(0, 0, w, h);
+    for (i = 0; i < 5; i++) {
+      var x = w * (.5 + .46 * Math.sin(t * (.3 + i * .09) + i * 1.9)), y = h * (.5 + .5 * Math.cos(t * (.24 + i * .07) + i * 2.7));
+      var r = m * (.55 + .12 * Math.sin(t * .4 + i)), rgb = (cur[i][0] | 0) + "," + (cur[i][1] | 0) + "," + (cur[i][2] | 0);
+      var gr = fx.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, "rgba(" + rgb + ",.95)"); gr.addColorStop(1, "rgba(" + rgb + ",0)");
+      fx.fillStyle = gr; fx.fillRect(0, 0, w, h);
+    }
+  }
+  sizeFluid(); addEventListener("resize", function () { sizeFluid(); fit(); }); requestAnimationFrame(drawFluid);
+
+  /* ---------- Long text scrolls and loops ---------- */
+  function fitOne(clip) {
+    var s = clip.firstElementChild, d = s.querySelector(".dup"); if (d) d.remove();
+    clip.classList.remove("scroll");
+    if (s.scrollWidth - clip.clientWidth > 4) {
+      d = document.createElement("i"); d.className = "dup"; d.setAttribute("aria-hidden", "true"); d.textContent = s.textContent; s.appendChild(d);
+      var dist = d.offsetLeft;
+      clip.style.setProperty("--shift", -dist + "px"); clip.style.setProperty("--dur", Math.max(7, dist / 110) + "s"); clip.classList.add("scroll");
+    }
+  }
+  function fit() { fitOne($("tclip")); fitOne($("aclip")); }
+
+  function setArt(url) {
+    var a = $("art"); a.innerHTML = "";
+    if (url) { var im = new Image(); im.alt = ""; im.src = url; a.appendChild(im); palette(url); } else setPalette(DEFAULT);
+  }
+  function swap() { var r = $("row"); r.classList.remove("swap"); void r.offsetWidth; r.classList.add("swap"); }
+
+  /* A made-up song, shown when nothing is playing and the address has ?demo */
+  var demoArt = (function () {
+    var c = document.createElement("canvas"); c.width = c.height = 300; var g = c.getContext("2d");
+    var bg = g.createLinearGradient(0, 0, 0, 300); bg.addColorStop(0, "#f4673e"); bg.addColorStop(1, "#4a6dff"); g.fillStyle = bg; g.fillRect(0, 0, 300, 300);
+    g.fillStyle = "#ffd466"; g.beginPath(); g.arc(120, 170, 80, 0, 7); g.fill();
+    g.fillStyle = "#f03c78"; g.beginPath(); g.arc(185, 110, 72, 0, 7); g.fill();
+    return c.toDataURL("image/png");
+  })();
+  function demo() { return { active: true, key: "demo", title: "Paper Boats at Dusk", artist: "Marlowe Vance", art: demoArt, playing: true, pos: (Date.now() / 1000) % 200 + 20, dur: 240 }; }
+
+  function frame() {
+    $("fill").style.width = S.dur ? Math.min(100, pos() / S.dur * 100) + "%" : "0";
+    requestAnimationFrame(frame);
+  }
+  async function poll() {
+    try {
+      var j = await (await fetch("/api/now", { cache: "no-store" })).json();
+      applyCfg(j.cfg);
+      if (!j.active && DEMO) j = demo();
+      root.classList.toggle("on", !!j.active);
+      if (!j.active) { S.playing = false; root.classList.remove("playing"); }
+      else {
+        if (j.key !== S.key) {
+          S.key = j.key; $("title").textContent = j.title; $("artist").textContent = j.artist; setArt(j.art); swap();
+          setTimeout(fit, 60); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+        }
+        S.dur = j.dur; S.playing = j.playing; root.classList.toggle("playing", !!j.playing);
+        if (Math.abs(j.pos - pos()) > 0.35 || !j.playing) { S.base = j.pos; S.baseT = performance.now(); }
+      }
+    } catch (e) { root.classList.remove("on"); }
+    setTimeout(poll, 500);
+  }
+  poll(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

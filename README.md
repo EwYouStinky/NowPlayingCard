@@ -7,6 +7,15 @@ album cover, song name and artist, on a background built from the cover's colors
 - Three backgrounds: transparent, album color, or album color animated.
 - The card fades out when nothing is playing.
 
+## Install
+**Option 1: download the app.** Go to the [Releases page](../../releases/latest) and download `NowPlayingCard.exe`. Nothing else to install.
+Windows may show a blue "Windows protected your PC" screen because the app is not code-signed. Click **More info**, then **Run anyway**.
+
+**Option 2: build it yourself with `build.bat`.**
+1. Click **Code**, then **Download ZIP** (or clone the repo) and extract it.
+2. Double-click **`build.bat`**. It installs the .NET 8 SDK if you don't have it, then builds the app.
+3. Your app is `out\NowPlayingCard.exe`.
+
 ## Quick start
 1. Run `NowPlayingCard.exe`. A small icon appears in the tray, next to the clock.
 2. Right-click it and open **Source**. Pick **Apple Music** or **Spotify** (it remembers your choice), then play a song.
@@ -25,10 +34,8 @@ album cover, song name and artist, on a background built from the cover's colors
 
 To give one OBS source its own background, add `&bg=transparent`, `&bg=static` or `&bg=animated` to its address.
 
-## Getting the app
-- **Download:** if someone gave you `NowPlayingCard.exe`, that is all you need. Windows may show a blue "Windows protected your PC" screen because the app is not code-signed. Click **More info**, then **Run anyway**.
-- **Build it yourself:** double-click `build.bat`. It installs the .NET 8 SDK if needed, and the app appears in the `out` folder.
-- **GitHub:** push this folder to a repo, then run the Build workflow (Actions tab) or push a tag like `v1.0.0`. Download `NowPlayingCard.exe` from the run or the release page.
+## For maintainers
+Push a tag like `v1.0.0` (or run the Build workflow from the Actions tab) and GitHub builds `NowPlayingCard.exe` and attaches it to a release.
 
 ## Troubleshooting
 - **Card is empty or never shows a song:** check **Source** in the tray menu matches the app you are playing in. Use **Any media app** if unsure. The Spotify web player is not supported, only the desktop app.

@@ -86,6 +86,32 @@ public class Server
                 var art = _np.GetArt(ctx.Request.QueryString["k"] ?? "");
                 if (art == null) { code = 404; body = Array.Empty<byte>(); } else { body = art.Data; mime = art.Mime; }
             }
+            else if (path == "/motion")
+            {
+                var id = ctx.Request.QueryString["k"] ?? "";
+                var file = System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-f0-9]{16}$") ? _np.GetMotionFile(id) : null;
+                if (file == null || !File.Exists(file)) { code = 404; body = Array.Empty<byte>(); }
+                else
+                {
+                    // Browsers ask for the video in pieces (Range), so answer those properly.
+                    var all = await File.ReadAllBytesAsync(file); mime = "video/mp4"; cache = "public, max-age=3600";
+                    var range = System.Text.RegularExpressions.Regex.Match(ctx.Request.Headers["Range"] ?? "", @"^bytes=(\d*)-(\d*)$");
+                    if (range.Success)
+                    {
+                        long start, end;
+                        if (range.Groups[1].Value.Length == 0) { start = Math.Max(0, all.Length - long.Parse(range.Groups[2].Value)); end = all.Length - 1; }
+                        else { start = long.Parse(range.Groups[1].Value); end = range.Groups[2].Value.Length == 0 ? all.Length - 1 : Math.Min(long.Parse(range.Groups[2].Value), all.Length - 1); }
+                        if (start > end || start >= all.Length) { code = 416; body = Array.Empty<byte>(); ctx.Response.Headers["Content-Range"] = $"bytes */{all.Length}"; }
+                        else { code = 206; body = all.AsSpan((int)start, (int)(end - start + 1)).ToArray(); ctx.Response.Headers["Content-Range"] = $"bytes {start}-{end}/{all.Length}"; }
+                    }
+                    else body = all;
+                    ctx.Response.Headers["Accept-Ranges"] = "bytes";
+                }
+            }
+            else if (path == "/api/debug")
+            {
+                body = JsonSerializer.SerializeToUtf8Bytes(new { animatedArt = _settings.AnimatedArt, motionLog = MotionArt.Log }, Json); mime = "application/json";
+            }
             else { code = 404; body = Array.Empty<byte>(); }
 
             ctx.Response.StatusCode = code;

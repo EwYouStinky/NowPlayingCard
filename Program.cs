@@ -45,6 +45,9 @@ class TrayApp : ApplicationContext
             id => { settings.Background = id; settings.Save(); }));
         menu.Items.Add(RadioMenu("Source", settings.Source, new[] { ("apple", "Apple Music"), ("spotify", "Spotify"), ("any", "Any media app") },
             id => { settings.Source = id; np.Source = id; settings.Save(); }));
+        var motion = new ToolStripMenuItem("Animated cover art") { Checked = settings.AnimatedArt, CheckOnClick = true };
+        motion.CheckedChanged += (sender, e) => { settings.AnimatedArt = motion.Checked; settings.Save(); };
+        menu.Items.Add(motion);
         menu.Items.Add(startup);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Quit", null, (sender, e) => Quit()));

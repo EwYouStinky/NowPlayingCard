@@ -38,6 +38,8 @@ html.bg-static .grain { opacity: .06; }
 .sleeve::before { content: ""; position: absolute; inset: calc(1.5 * var(--u)) calc(-1.5 * var(--u)) calc(-1.5 * var(--u)) calc(1.5 * var(--u)); border: 1px solid rgba(255,255,255,.7); opacity: .55; }
 .art { position: relative; height: calc(58 * var(--u)); aspect-ratio: 1; border-radius: calc(.6 * var(--u)); overflow: hidden; background: linear-gradient(160deg, #ff7a59, #d6246e 55%, #3a1b7a); box-shadow: 0 calc(1.6 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.55); }
 .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.art video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s ease; }
+.art video.on { opacity: 1; }
 
 .text { min-width: 0; flex: 1; text-shadow: 0 calc(.3 * var(--u)) calc(1.6 * var(--u)) rgba(0,0,0,.45); }
 .kicker { display: flex; align-items: center; gap: calc(2 * var(--u)); font-family: var(--ff); font-weight: var(--aw); font-size: calc(var(--ks) * var(--u)); letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.85); }
@@ -85,7 +87,7 @@ html.playing .eq i:nth-child(4) { animation-duration: .9s; animation-delay: -.1s
 (function () {
   var $ = function (id) { return document.getElementById(id); }, root = document.documentElement;
   var QS = new URLSearchParams(location.search), DEMO = QS.has("demo");
-  var S = { key: null, base: 0, baseT: 0, dur: 0, playing: false }, MODE = "animated";
+  var S = { key: null, motion: "", base: 0, baseT: 0, dur: 0, playing: false }, MODE = "animated";
   var BGS = ["transparent", "static", "animated"];
   function pos() { return S.playing ? S.base + (performance.now() - S.baseT) / 1000 : S.base; }
 
@@ -166,6 +168,20 @@ html.playing .eq i:nth-child(4) { animation-duration: .9s; animation-delay: -.1s
     var a = $("art"); a.innerHTML = "";
     if (url) { var im = new Image(); im.alt = ""; im.src = url; a.appendChild(im); palette(url); } else setPalette(DEFAULT);
   }
+  /* Animated cover: a looping video laid over the still cover, faded in once it can play */
+  function setMotion(url) {
+    var a = $("art"), old = a.querySelector("video"); if (old) old.remove();
+    if (!url) return;
+    var v = document.createElement("video");
+    v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = "auto"; v.setAttribute("muted", "");
+    v.addEventListener("canplay", function () { v.classList.add("on"); if (S.playing === false) v.pause(); else { var p = v.play(); if (p && p.catch) p.catch(function () {}); } });
+    v.addEventListener("error", function () { v.remove(); });
+    v.src = url; a.appendChild(v);
+  }
+  function syncMotion() {
+    var v = $("art").querySelector("video"); if (!v || !v.classList.contains("on")) return;
+    if (S.playing && v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else if (!S.playing && !v.paused) v.pause();
+  }
   function swap() { var r = $("row"); r.classList.remove("swap"); void r.offsetWidth; r.classList.add("swap"); }
 
   /* A made-up song, shown when nothing is playing and the address has ?demo */
@@ -191,10 +207,12 @@ html.playing .eq i:nth-child(4) { animation-duration: .9s; animation-delay: -.1s
       if (!j.active) { S.playing = false; root.classList.remove("playing"); }
       else {
         if (j.key !== S.key) {
-          S.key = j.key; $("title").textContent = j.title; $("artist").textContent = j.artist; setArt(j.art); swap();
+          S.key = j.key; S.motion = ""; $("title").textContent = j.title; $("artist").textContent = j.artist; setArt(j.art); swap();
           setTimeout(fit, 60); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
         }
         S.dur = j.dur; S.playing = j.playing; root.classList.toggle("playing", !!j.playing);
+        if ((j.motion || "") !== S.motion) { S.motion = j.motion || ""; setMotion(S.motion); }
+        syncMotion();
         if (Math.abs(j.pos - pos()) > 0.35 || !j.playing) { S.base = j.pos; S.baseT = performance.now(); }
       }
     } catch (e) { root.classList.remove("on"); }

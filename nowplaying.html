@@ -33,7 +33,7 @@ html.bg-transparent .prog { background: rgba(255,255,255,.22); }
 html.bg-transparent .text { text-shadow: 0 calc(.4 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.9), 0 0 calc(.8 * var(--u)) rgba(0,0,0,.55); }
 html.bg-static .grain { opacity: .06; }
 
-.row { position: absolute; inset: 0; display: flex; align-items: center; gap: calc(7 * var(--u)); padding: 0 calc(8 * var(--u)) calc(1 * var(--u)) calc(7 * var(--u)); }
+.row { position: absolute; inset: 0; display: flex; align-items: center; gap: calc(7 * var(--u)); padding: 0 calc(8 * var(--u)) 0 calc(7 * var(--u)); }
 .sleeve { position: relative; flex: none; }
 .sleeve::before { content: ""; position: absolute; inset: calc(1.5 * var(--u)) calc(-1.5 * var(--u)) calc(-1.5 * var(--u)) calc(1.5 * var(--u)); border: 1px solid rgba(255,255,255,.7); opacity: .55; }
 .art { position: relative; height: calc(58 * var(--u)); aspect-ratio: 1; border-radius: calc(.6 * var(--u)); overflow: hidden; background: linear-gradient(160deg, #ff7a59, #d6246e 55%, #3a1b7a); box-shadow: 0 calc(1.6 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.55); }
@@ -60,9 +60,9 @@ html.playing .eq i:nth-child(4) { animation-duration: .9s; animation-delay: -.1s
 .clip .dup { font-style: normal; padding-left: calc(14 * var(--u)); }
 @keyframes loop { 0%, 10% { transform: translateX(0); } 100% { transform: translateX(var(--shift, 0)); } }
 .swap .sleeve, .swap .text > * { animation: in .8s cubic-bezier(.2,.8,.2,1) both; }
-.swap .text > :nth-child(2) { animation-delay: .06s; } .swap .text > :nth-child(3) { animation-delay: .12s; }
+.swap .text > :nth-child(2) { animation-delay: .06s; } .swap .text > :nth-child(3) { animation-delay: .12s; } .swap .text > :nth-child(4) { animation-delay: .16s; }
 @keyframes in { from { opacity: 0; transform: translateY(calc(2.4 * var(--u))); } to { opacity: 1; transform: none; } }
-.prog { position: absolute; left: 0; right: 0; bottom: 0; height: calc(1 * var(--u)); background: rgba(255,255,255,.18); }
+.prog { position: relative; margin-top: calc(4.5 * var(--u)); height: calc(1.1 * var(--u)); border-radius: calc(.6 * var(--u)); overflow: hidden; background: rgba(255,255,255,.2); }
 .prog i { display: block; height: 100%; width: 0; background: #fff; box-shadow: 0 0 calc(1.6 * var(--u)) rgba(255,255,255,.7); }
 @media (prefers-reduced-motion: reduce) { .eq i, .grain { animation: none !important; } .clip.scroll > span { animation: none; } }
 </style>
@@ -78,9 +78,9 @@ html.playing .eq i:nth-child(4) { animation-duration: .9s; animation-delay: -.1s
       <div class="kicker"><span class="eq"><i></i><i></i><i></i><i></i></span><span>Now playing</span></div>
       <div class="clip title" id="tclip"><span id="title">Nothing playing</span></div>
       <div class="clip artist" id="aclip"><span id="artist">Play a song</span></div>
+      <div class="prog"><i id="fill"></i></div>
     </div>
   </div>
-  <div class="prog"><i id="fill"></i></div>
 </div>
 
 <script>
